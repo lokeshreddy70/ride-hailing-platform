@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXORA Rider Portal</title>
+  <title>NEXORA Rider | Future Mobility</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,48 +11,76 @@
     <header class="hero">
       <div>
         <p class="eyebrow">NEXORA Rider</p>
-        <h1>Customer portal for booking and tracking rides.</h1>
-        <p>Manage bookings, track your driver, and access support from a modern rider dashboard.</p>
+        <h1>Book smarter rides with predictive pickup and eco route guidance.</h1>
+        <p>Experience a next-generation rider portal that learns your preferences, suggests the fastest green route, and keeps you connected throughout every trip.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#book">Book a ride</a>
+          <a class="btn btn-secondary" href="#features">Explore features</a>
+        </div>
       </div>
-      <div class="panel-card">
-        <strong>Live preview</strong>
-        <p>Open on <span class="badge">http://localhost:3200</span></p>
+      <div class="hero-panel">
+        <span class="badge">Live preview</span>
+        <h2>App preview</h2>
+        <p>Fast booking, predictive ETA, and safety-first trip control.</p>
+        <div class="stat-grid">
+          <div>
+            <p class="stat-value">2.4x</p>
+            <p class="stat-label">Faster pickup</p>
+          </div>
+          <div>
+            <p class="stat-value">94%</p>
+            <p class="stat-label">Green route usage</p>
+          </div>
+        </div>
       </div>
     </header>
 
-    <section class="grid-panel">
-      <article>
-        <h2>Book a ride</h2>
-        <p>Choose pickup, destination, vehicle type, and confirm in seconds.</p>
-      </article>
-      <article>
-        <h2>Track your driver</h2>
-        <p>See live ETA updates, route progress, and arrival alerts.</p>
-      </article>
-      <article>
-        <h2>Manage payments</h2>
-        <p>Save payment methods, view receipts, and split fares with teammates.</p>
-      </article>
-      <article>
-        <h2>Get support</h2>
-        <p>Open a ticket, chat with support, or report an issue instantly.</p>
-      </article>
+    <section class="feature-section" id="features">
+      <div class="feature-card-large">
+        <p class="feature-label">Predictive trip intelligence</p>
+        <h2>Rides that learn as you move.</h2>
+        <p>Adaptive route prediction analyzes traffic, rider habits, and service density so every booking feels faster and more reliable.</p>
+      </div>
+      <div class="feature-grid">
+        <article>
+          <h3>Instant booking</h3>
+          <p>See optimized pickup windows and select smart wait times to reduce delays.</p>
+        </article>
+        <article>
+          <h3>Quiet mode</h3>
+          <p>Choose calm routes with priority noise control and smooth driving profiles.</p>
+        </article>
+        <article>
+          <h3>Eco mode</h3>
+          <p>Prefer low-emission routes and electric vehicle matches for greener travel.</p>
+        </article>
+      </div>
     </section>
 
-    <section class="feature-block">
-      <h2>Ready to ride</h2>
-      <div class="feature-card">
-        <div>
-          <p class="label">Pickup</p>
-          <strong>Downtown hub</strong>
-        </div>
-        <div>
-          <p class="label">Destination</p>
-          <strong>City airport</strong>
-        </div>
+    <section class="booking-section" id="book">
+      <div class="booking-panel">
+        <p class="eyebrow">Future booking</p>
+        <h2>Plan a ride in seconds</h2>
+        <form>
+          <label>
+            Pickup location
+            <input type="text" placeholder="Enter pickup address" />
+          </label>
+          <label>
+            Destination
+            <input type="text" placeholder="Enter destination" />
+          </label>
+          <div class="radio-row">
+            <label><input type="radio" name="mode" checked /> Fastest</label>
+            <label><input type="radio" name="mode" /> Eco</label>
+            <label><input type="radio" name="mode" /> Comfort</label>
+          </div>
+          <button class="btn btn-primary" type="button">Confirm ride</button>
+        </form>
       </div>
-      <div class="cta-row">
-        <a class="btn" href="#">Book now</a>
+      <div class="info-panel">
+        <h3>AI trip guide</h3>
+        <p>The portal tracks arrival probability, pickup readiness, and smart route suggestions so riders always know exactly when to step outside.</p>
       </div>
     </section>
   </div>

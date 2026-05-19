@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXORA Driver Dashboard</title>
+  <title>NEXORA Driver | Command Hub</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,48 +11,76 @@
     <header class="hero">
       <div>
         <p class="eyebrow">NEXORA Driver</p>
-        <h1>Driver operations portal for earnings and dispatch.</h1>
-        <p>Accept rides, monitor earnings, and see safety alerts through a dedicated driver interface.</p>
+        <h1>Command your shift with live earnings forecasts and intelligent route guidance.</h1>
+        <p>Move faster, earn smarter, and stay safe with a driver interface designed for the next generation of urban mobility.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#status">View dashboards</a>
+          <a class="btn btn-secondary" href="#features">Explore features</a>
+        </div>
       </div>
-      <div class="panel-card">
-        <strong>Live preview</strong>
-        <p>Open on <span class="badge">http://localhost:3300</span></p>
+      <div class="hero-panel">
+        <span class="badge">Live preview</span>
+        <h2>Driver mission hub</h2>
+        <p>Instant shift readiness, earnings projection, and route efficiency in one place.</p>
+        <div class="stat-grid">
+          <div>
+            <p class="stat-value">₹12.8K</p>
+            <p class="stat-label">Projected earnings</p>
+          </div>
+          <div>
+            <p class="stat-value">95%</p>
+            <p class="stat-label">Route accuracy</p>
+          </div>
+        </div>
       </div>
     </header>
 
-    <section class="grid-panel">
-      <article>
-        <h2>Active requests</h2>
-        <p>Review ride requests, accept jobs, and manage pickup details.</p>
-      </article>
-      <article>
-        <h2>Earnings</h2>
-        <p>Track daily earnings, incentives, and completed trip payouts.</p>
-      </article>
-      <article>
-        <h2>Route map</h2>
-        <p>Follow live navigation and optimize arrival times with driver-friendly routing.</p>
-      </article>
-      <article>
-        <h2>Safety alerts</h2>
-        <p>Receive immediate hazard notifications and support for unsafe conditions.</p>
-      </article>
+    <section class="feature-section" id="features">
+      <div class="feature-card-large">
+        <p class="feature-label">Driver intelligence</p>
+        <h2>Smart shift planning for maximum efficiency.</h2>
+        <p>Choose the rides that matter with live demand heatmaps, low-emission route options, and comfort-first trip assignments.</p>
+      </div>
+      <div class="feature-grid">
+        <article>
+          <h3>Shift readiness</h3>
+          <p>Know exactly when to log in for the most profitable windows.</p>
+        </article>
+        <article>
+          <h3>Safety check</h3>
+          <p>Vehicle and rider safety insights are always visible before every pickup.</p>
+        </article>
+        <article>
+          <h3>Route coach</h3>
+          <p>Receive guidance based on congestion, weather, and rider priority.</p>
+        </article>
+      </div>
     </section>
 
-    <section class="feature-block">
-      <h2>On the road</h2>
-      <div class="feature-card">
-        <div>
-          <p class="label">Current trip</p>
-          <strong>Airport pickup</strong>
-        </div>
-        <div>
-          <p class="label">ETA</p>
-          <strong>5 min</strong>
-        </div>
+    <section class="booking-section" id="status">
+      <div class="booking-panel">
+        <p class="eyebrow">Shift control</p>
+        <h2>Live driver readiness</h2>
+        <form>
+          <label>
+            Current status
+            <input type="text" value="Available" readonly />
+          </label>
+          <label>
+            Next assignment
+            <input type="text" value="Urban premium ride" readonly />
+          </label>
+          <div class="radio-row">
+            <label><input type="radio" name="mode" checked /> Standard</label>
+            <label><input type="radio" name="mode" /> Eco</label>
+            <label><input type="radio" name="mode" /> Premium</label>
+          </div>
+          <button class="btn btn-primary" type="button">Accept next ride</button>
+        </form>
       </div>
-      <div class="cta-row">
-        <a class="btn" href="#">Open dashboard</a>
+      <div class="info-panel">
+        <h3>AI route assistant</h3>
+        <p>Smart route guidance monitors traffic, rider wait time, and earnings potential to keep your shift efficient.</p>
       </div>
     </section>
   </div>

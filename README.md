@@ -10,6 +10,14 @@ This workspace includes a local deployment scaffold for the full NEXORA platform
 - Customer Rider Portal: http://localhost:3200
 - Driver Portal: http://localhost:3300
 
+### Local endpoints
+
+- Ride service: http://localhost:3003/api/health
+- Kafka UI: http://localhost:8080
+- PostgreSQL: localhost:5432
+- Redis: localhost:6379
+- Kafka broker: localhost:29092
+
 ### Start the local stack
 
 ```bash
@@ -46,3 +54,9 @@ cd services/ride-service
 npm install
 npm run build
 ```
+
+## Vercel deployment
+
+- Admin Dashboard: https://nexora-admin-dashboard-seven.vercel.app
+- Customer Rider Portal: https://nexora-customer-portal.vercel.app
+- Driver Portal: https://nexora-driver-portal.vercel.app
