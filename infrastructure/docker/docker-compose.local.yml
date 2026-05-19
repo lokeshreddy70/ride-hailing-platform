@@ -1,0 +1,140 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: nexora-local-postgres
+    environment:
+      POSTGRES_DB: nexora
+      POSTGRES_USER: nexora
+      POSTGRES_PASSWORD: nexora_secret
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - nexora-local-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: nexora-local-redis
+    command: ["redis-server", "--requirepass", "nexora_redis_secret", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - nexora-local-net
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: nexora-local-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - nexora-local-net
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: nexora-local-kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+    ports:
+      - "29092:29092"
+    networks:
+      - nexora-local-net
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: nexora-local-kafka-ui
+    depends_on:
+      - kafka
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    networks:
+      - nexora-local-net
+
+  ride-service:
+    build:
+      context: ../../services/ride-service
+      dockerfile: Dockerfile
+    container_name: nexora-local-ride-service
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: debug
+      DATABASE_URL: postgresql://nexora:nexora_secret@postgres:5432/nexora
+      REDIS_URL: redis://:nexora_redis_secret@redis:6379
+      KAFKA_BROKERS: kafka:9092
+      PORT: 3003
+      ALLOWED_ORIGINS: http://localhost:3100,http://localhost:3200,http://localhost:3300
+    ports:
+      - "3003:3003"
+    networks:
+      - nexora-local-net
+
+  admin-dashboard:
+    build:
+      context: ../../web/admin
+      dockerfile: Dockerfile
+    container_name: nexora-local-admin-dashboard
+    depends_on:
+      - ride-service
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3003/api
+      NEXTAUTH_URL: http://localhost:3100
+      NEXTAUTH_SECRET: nexora_local_secret
+    ports:
+      - "3100:3000"
+    networks:
+      - nexora-local-net
+
+  customer-panel:
+    build:
+      context: ../../web/customer
+      dockerfile: Dockerfile
+    container_name: nexora-local-customer-panel
+    depends_on:
+      - ride-service
+    ports:
+      - "3200:80"
+    networks:
+      - nexora-local-net
+
+  driver-panel:
+    build:
+      context: ../../web/driver
+      dockerfile: Dockerfile
+    container_name: nexora-local-driver-panel
+    depends_on:
+      - ride-service
+    ports:
+      - "3300:80"
+    networks:
+      - nexora-local-net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  nexora-local-net:
+    driver: bridge
