@@ -17,6 +17,7 @@
           <a class="btn btn-primary" href="#status">View dashboards</a>
           <a class="btn btn-secondary" href="#features">Explore features</a>
         </div>
+        <div class="status-banner" id="driver-status">Signing in as driver demo user...</div>
       </div>
       <div class="hero-panel">
         <span class="badge">Live preview</span>
@@ -61,28 +62,88 @@
       <div class="booking-panel">
         <p class="eyebrow">Shift control</p>
         <h2>Live driver readiness</h2>
-        <form>
+        <form id="driver-form">
           <label>
             Current status
             <input type="text" value="Available" readonly />
           </label>
           <label>
             Next assignment
-            <input type="text" value="Urban premium ride" readonly />
+            <input type="text" id="driver-assignment" value="Urban premium ride" readonly />
           </label>
           <div class="radio-row">
-            <label><input type="radio" name="mode" checked /> Standard</label>
-            <label><input type="radio" name="mode" /> Eco</label>
-            <label><input type="radio" name="mode" /> Premium</label>
+            <label><input type="radio" name="mode" value="standard" checked /> Standard</label>
+            <label><input type="radio" name="mode" value="eco" /> Eco</label>
+            <label><input type="radio" name="mode" value="premium" /> Premium</label>
           </div>
-          <button class="btn btn-primary" type="button">Accept next ride</button>
+          <button class="btn btn-primary" type="button" id="driver-refresh">Refresh status</button>
         </form>
+        <div class="booking-results" id="driver-results"></div>
       </div>
       <div class="info-panel">
         <h3>AI route assistant</h3>
         <p>Smart route guidance monitors traffic, rider wait time, and earnings potential to keep your shift efficient.</p>
       </div>
     </section>
+    <script>
+      const API_BASE = 'https://nexora-ride-service.vercel.app/api';
+      const STORAGE_KEY = 'nexora_driver_token';
+      const driverStatus = document.getElementById('driver-status');
+      const driverResults = document.getElementById('driver-results');
+      const driverRefresh = document.getElementById('driver-refresh');
+
+      async function signInDriver() {
+        try {
+          const response = await fetch(`${API_BASE}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'driver@nexora.com', password: 'DriveNow1!' }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || 'Failed to sign in.');
+          }
+          window.localStorage.setItem(STORAGE_KEY, data.token);
+          driverStatus.textContent = 'Signed in as driver demo user.';
+          await refreshDriverDashboard();
+        } catch (error) {
+          driverStatus.textContent = `Unable to sign in: ${error.message}`;
+          driverRefresh.disabled = true;
+        }
+      }
+
+      async function refreshDriverDashboard() {
+        const token = window.localStorage.getItem(STORAGE_KEY);
+        if (!token) {
+          driverResults.textContent = 'Not authenticated.';
+          return;
+        }
+
+        driverResults.textContent = 'Loading driver dashboard...';
+        const [driversResponse, ridesResponse] = await Promise.all([
+          fetch(`${API_BASE}/drivers`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`${API_BASE}/rides`, { headers: { Authorization: `Bearer ${token}` } }),
+        ]);
+
+        const driversData = await driversResponse.json();
+        const ridesData = await ridesResponse.json();
+        if (!driversResponse.ok || !ridesResponse.ok) {
+          driverResults.textContent = 'Unable to load dashboard. Please try again.';
+          return;
+        }
+
+        driverResults.innerHTML = `
+          <div><strong>Available drivers:</strong> ${driversData.drivers.length}</div>
+          <div><strong>Your ride assignments:</strong> ${ridesData.rides.length}</div>
+          <pre style="white-space: pre-wrap; margin-top: 1rem;">${JSON.stringify({ drivers: driversData.drivers, rides: ridesData.rides }, null, 2)}</pre>
+        `;
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        signInDriver();
+        driverRefresh.addEventListener('click', refreshDriverDashboard);
+      });
+    </script>
   </div>
 </body>
 </html>

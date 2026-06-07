@@ -17,6 +17,7 @@
           <a class="btn btn-primary" href="#book">Book a ride</a>
           <a class="btn btn-secondary" href="#features">Explore features</a>
         </div>
+        <div class="status-banner" id="customer-status">Signing in as rider demo user...</div>
       </div>
       <div class="hero-panel">
         <span class="badge">Live preview</span>
@@ -61,28 +62,93 @@
       <div class="booking-panel">
         <p class="eyebrow">Future booking</p>
         <h2>Plan a ride in seconds</h2>
-        <form>
+        <form id="booking-form">
           <label>
             Pickup location
-            <input type="text" placeholder="Enter pickup address" />
+            <input id="pickup-input" type="text" placeholder="Enter pickup address" />
           </label>
           <label>
             Destination
-            <input type="text" placeholder="Enter destination" />
+            <input id="dropoff-input" type="text" placeholder="Enter destination" />
           </label>
           <div class="radio-row">
-            <label><input type="radio" name="mode" checked /> Fastest</label>
-            <label><input type="radio" name="mode" /> Eco</label>
-            <label><input type="radio" name="mode" /> Comfort</label>
+            <label><input type="radio" name="mode" value="standard" checked /> Fastest</label>
+            <label><input type="radio" name="mode" value="eco" /> Eco</label>
+            <label><input type="radio" name="mode" value="premium" /> Comfort</label>
           </div>
-          <button class="btn btn-primary" type="button">Confirm ride</button>
+          <button class="btn btn-primary" type="submit">Confirm ride</button>
         </form>
+        <div class="booking-results" id="booking-results"></div>
       </div>
       <div class="info-panel">
         <h3>AI trip guide</h3>
         <p>The portal tracks arrival probability, pickup readiness, and smart route suggestions so riders always know exactly when to step outside.</p>
       </div>
     </section>
+    <script>
+      const API_BASE = 'https://nexora-ride-service.vercel.app/api';
+      const STORAGE_KEY = 'nexora_rider_token';
+      const customerStatus = document.getElementById('customer-status');
+      const bookingForm = document.getElementById('booking-form');
+      const bookingResults = document.getElementById('booking-results');
+
+      async function signInCustomer() {
+        try {
+          const response = await fetch(`${API_BASE}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'rider@nexora.com', password: 'RideNow1!' }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || 'Failed to sign in.');
+          }
+          window.localStorage.setItem(STORAGE_KEY, data.token);
+          customerStatus.textContent = 'Signed in as rider demo user.';
+        } catch (error) {
+          customerStatus.textContent = `Unable to sign in: ${error.message}`;
+          bookingForm.querySelector('button').disabled = true;
+        }
+      }
+
+      async function handleBooking(event) {
+        event.preventDefault();
+        const pickup = document.getElementById('pickup-input').value.trim();
+        const dropoff = document.getElementById('dropoff-input').value.trim();
+        const serviceLevel = document.querySelector('input[name="mode"]:checked').value;
+        const token = window.localStorage.getItem(STORAGE_KEY);
+
+        if (!pickup || !dropoff) {
+          bookingResults.textContent = 'Please provide both pickup and destination.';
+          return;
+        }
+        if (!token) {
+          bookingResults.textContent = 'Not authenticated.';
+          return;
+        }
+
+        bookingResults.textContent = 'Booking ride...';
+        const response = await fetch(`${API_BASE}/book`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ pickup, destination: dropoff, serviceLevel }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          bookingResults.textContent = data.error || 'Booking failed.';
+          return;
+        }
+        bookingResults.innerHTML = `<strong>Ride booked!</strong><br />ID: ${data.booking.id}<br />Status: ${data.booking.status || 'confirmed'}<br />ETA minutes: ${data.booking.etaMinutes || 'TBD'}`;
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        signInCustomer();
+        bookingForm.addEventListener('submit', handleBooking);
+      });
+    </script>
   </div>
 </body>
 </html>

@@ -22,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <nav className="site-nav">
               <Link href="/">Home</Link>
+              <Link href="/login">Login</Link>
               <Link href="/dashboard">Dashboard</Link>
               <Link href="/rides">Rides</Link>
               <Link href="/drivers">Drivers</Link>
