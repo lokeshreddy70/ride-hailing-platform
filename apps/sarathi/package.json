@@ -1,0 +1,9 @@
+{
+  "name": "sarathi-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"Start Sarathi app (stub)\"",
+    "build": "echo \"Build Sarathi app (stub)\""
+  }
+}

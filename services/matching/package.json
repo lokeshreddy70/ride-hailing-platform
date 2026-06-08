@@ -1,0 +1,9 @@
+{
+  "name": "matching-service",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"Start matching-service (stub)\"",
+    "start": "node dist/main.js"
+  }
+}

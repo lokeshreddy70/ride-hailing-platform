@@ -1,0 +1,41 @@
+name: CI Full
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install (admin)
+        working-directory: apps/admin
+        run: npm ci
+      - name: Build (admin)
+        working-directory: apps/admin
+        run: npm run build
+
+  build-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install (identity)
+        working-directory: services/identity
+        run: npm ci
+      - name: Lint (identity)
+        working-directory: services/identity
+        run: echo "No lint configured"
+      - name: Test (identity)
+        working-directory: services/identity
+        run: echo "No tests yet"

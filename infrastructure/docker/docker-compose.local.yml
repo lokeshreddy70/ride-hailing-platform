@@ -1,0 +1,29 @@
+version: '3.9'
+
+services:
+  postgres:
+    profiles: ['local']
+
+  redis:
+    profiles: ['local']
+
+  zookeeper:
+    profiles: ['local']
+
+  kafka:
+    profiles: ['local']
+
+  kafka-ui:
+    profiles: ['local']
+
+  elasticsearch:
+    profiles: ['local']
+
+  auth-service:
+    profiles: ['local']
+
+  ride-service:
+    profiles: ['local']
+
+  admin-dashboard:
+    profiles: ['local']

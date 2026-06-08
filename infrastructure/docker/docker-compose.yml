@@ -1,0 +1,443 @@
+version: '3.9'
+
+name: pushpaka-platform
+
+x-common-env: &common-env
+  NODE_ENV: development
+  LOG_LEVEL: debug
+
+x-db-env: &db-env
+  DATABASE_URL: postgresql://pushpaka:pushpaka_secret@postgres:5432/pushpaka
+  REDIS_URL: redis://redis:6379
+  KAFKA_BROKERS: kafka:9092
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  networks:
+    - pushpaka-net
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    kafka:
+      condition: service_started
+
+services:
+  # ============================================================
+  # INFRASTRUCTURE
+  # ============================================================
+
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: pushpaka-postgres
+    environment:
+      POSTGRES_DB: pushpaka
+      POSTGRES_USER: pushpaka
+      POSTGRES_PASSWORD: pushpaka_secret
+      POSTGRES_MAX_CONNECTIONS: 200
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts/postgres:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    networks:
+      - nexora-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexora -d nexora"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c pg_stat_statements.track=all
+      -c max_connections=200
+      -c shared_buffers=256MB
+      -c effective_cache_size=1GB
+      -c work_mem=16MB
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: pushpaka-redis
+    command: >
+      redis-server
+      --requirepass pushpaka_redis_secret
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --appendfsync everysec
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - nexora-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "pushpaka_redis_secret", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: nexora-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper
+    networks:
+      - nexora-net
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: nexora-kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_NUM_PARTITIONS: 6
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_LOG_RETENTION_HOURS: 168
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    ports:
+      - "29092:29092"
+    networks:
+      - nexora-net
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: nexora-kafka-ui
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_CLUSTERS_0_NAME: nexora
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "8080:8080"
+    networks:
+      - nexora-net
+
+  elasticsearch:
+    image: elasticsearch:8.13.0
+    container_name: nexora-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    networks:
+      - nexora-net
+
+  # ============================================================
+  # BACKEND SERVICES
+  # ============================================================
+
+  api-gateway:
+    build:
+      context: ../../services/api-gateway
+      dockerfile: Dockerfile
+    container_name: nexora-api-gateway
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3000
+      AUTH_SERVICE_URL: http://auth-service:3001
+      USER_SERVICE_URL: http://user-service:3002
+      RIDE_SERVICE_URL: http://ride-service:3003
+      PAYMENT_SERVICE_URL: http://payment-service:3004
+      DRIVER_SERVICE_URL: http://driver-service:3005
+      NOTIFICATION_SERVICE_URL: http://notification-service:3006
+      SUPPORT_SERVICE_URL: http://support-service:3007
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
+      ALLOWED_ORIGINS: http://localhost:3100,http://localhost:3200
+    ports:
+      - "3000:3000"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=Host(`api.nexora.local`)"
+
+  auth-service:
+    build:
+      context: ../../services/auth-service
+      dockerfile: Dockerfile
+    container_name: nexora-auth-service
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3001
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
+      OTP_SECRET: ${OTP_SECRET}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
+      TWILIO_PHONE_NUMBER: ${TWILIO_PHONE_NUMBER}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      RATE_LIMIT_AUTH: 10
+      RATE_LIMIT_OTP: 5
+    ports:
+      - "3001:3001"
+
+  user-service:
+    build:
+      context: ../../services/user-service
+      dockerfile: Dockerfile
+    container_name: nexora-user-service
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3002
+      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME}
+      AWS_REGION: ${AWS_REGION}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      KYC_PROVIDER_API_KEY: ${KYC_PROVIDER_API_KEY}
+    ports:
+      - "3002:3002"
+
+  ride-service:
+    build:
+      context: ../../services/ride-service
+      dockerfile: Dockerfile
+    container_name: nexora-ride-service
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3003
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY}
+      MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN}
+      PAYMENT_SERVICE_URL: http://payment-service:3004
+    ports:
+      - "3003:3003"
+
+  payment-service:
+    build:
+      context: ../../services/payment-service
+      dockerfile: Dockerfile
+    container_name: nexora-payment-service
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3004
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET}
+    ports:
+      - "3004:3004"
+
+  driver-service:
+    build:
+      context: ../../services/driver-service
+      dockerfile: Dockerfile
+    container_name: nexora-driver-service
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3005
+    ports:
+      - "3005:3005"
+
+  notification-service:
+    build:
+      context: ../../services/notification-service
+      dockerfile: Dockerfile
+    container_name: nexora-notification-service
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3006
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
+    ports:
+      - "3006:3006"
+
+  support-service:
+    build:
+      context: ../../services/support-service
+      dockerfile: Dockerfile
+    container_name: nexora-support-service
+    <<: *service-defaults
+    environment:
+      <<: [*common-env, *db-env]
+      PORT: 3007
+    ports:
+      - "3007:3007"
+
+  # ============================================================
+  # GO MICROSERVICES
+  # ============================================================
+
+  telemetry-service:
+    build:
+      context: ../../telemetry-service
+      dockerfile: Dockerfile
+    container_name: nexora-telemetry-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://nexora:nexora_secret@postgres:5432/nexora
+      REDIS_URL: redis://:nexora_redis_secret@redis:6379
+      KAFKA_BROKERS: kafka:9092
+      PORT: 3010
+    ports:
+      - "3010:3010"
+    networks:
+      - nexora-net
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+
+  routing-service:
+    build:
+      context: ../../routing-service
+      dockerfile: Dockerfile
+    container_name: nexora-routing-service
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://:nexora_redis_secret@redis:6379
+      KAFKA_BROKERS: kafka:9092
+      PORT: 3011
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY}
+    ports:
+      - "3011:3011"
+    networks:
+      - nexora-net
+
+  # ============================================================
+  # PYTHON AI SERVICES
+  # ============================================================
+
+  ai-safety-monitor:
+    build:
+      context: ../../ai-services/safety-monitor
+      dockerfile: Dockerfile
+    container_name: nexora-ai-safety
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://:nexora_redis_secret@redis:6379
+      KAFKA_BROKERS: kafka:9092
+      DATABASE_URL: postgresql://nexora:nexora_secret@postgres:5432/nexora
+      PORT: 8001
+    ports:
+      - "8001:8001"
+    networks:
+      - nexora-net
+
+  ai-fraud-detector:
+    build:
+      context: ../../ai-services/fraud-detector
+      dockerfile: Dockerfile
+    container_name: nexora-ai-fraud
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://:nexora_redis_secret@redis:6379
+      KAFKA_BROKERS: kafka:9092
+      DATABASE_URL: postgresql://nexora:nexora_secret@postgres:5432/nexora
+      PORT: 8002
+    ports:
+      - "8002:8002"
+    networks:
+      - nexora-net
+
+  ai-commute-predictor:
+    build:
+      context: ../../ai-services/commute-predictor
+      dockerfile: Dockerfile
+    container_name: nexora-ai-commute
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://:nexora_redis_secret@redis:6379
+      KAFKA_BROKERS: kafka:9092
+      DATABASE_URL: postgresql://nexora:nexora_secret@postgres:5432/nexora
+      PORT: 8003
+    ports:
+      - "8003:8003"
+    networks:
+      - nexora-net
+
+  # ============================================================
+  # WEB DASHBOARD
+  # ============================================================
+
+  admin-dashboard:
+    build:
+      context: ../../web/admin
+      dockerfile: Dockerfile
+    container_name: nexora-admin-dashboard
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000/api
+      NEXT_PUBLIC_MAPBOX_TOKEN: ${MAPBOX_ACCESS_TOKEN}
+      NEXTAUTH_URL: http://localhost:3100
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+    ports:
+      - "3100:3000"
+    networks:
+      - nexora-net
+
+  # ============================================================
+  # MONITORING
+  # ============================================================
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: nexora-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=15d'
+    ports:
+      - "9090:9090"
+    networks:
+      - nexora-net
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: nexora-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: nexora_grafana
+      GF_USERS_ALLOW_SIGN_UP: false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+    ports:
+      - "3001:3000"
+    networks:
+      - nexora-net
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  zookeeper_data:
+  elasticsearch_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  pushpaka-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

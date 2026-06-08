@@ -1,0 +1,64 @@
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    logger: ['error', 'warn', 'log', 'verbose'],
+    bufferLogs: true,
+  });
+
+  const configService = app.get(ConfigService);
+  const port = configService.get<number>('PORT', 3003);
+  const nodeEnv = configService.get<string>('NODE_ENV', 'development');
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: nodeEnv === 'production',
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+
+  app.enableCors({
+    origin: configService.get<string>('ALLOWED_ORIGINS', '').split(',').filter(Boolean),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Device-ID', 'X-Request-ID', 'X-Client-Version'],
+  });
+
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    }),
+  );
+
+  if (nodeEnv !== 'production') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('PUSHAPKA Ride Service')
+      .setDescription('Ride booking, dispatch, pricing, and tracking API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
+
+  app.setGlobalPrefix('api');
+  await app.listen(port, '0.0.0.0');
+  console.log(`PUSHAPKA Ride Service running on port ${port} [${nodeEnv}]`);
+}
+
+bootstrap().catch((err) => {
+  console.error('Failed to start ride service:', err);
+  process.exit(1);
+});
+

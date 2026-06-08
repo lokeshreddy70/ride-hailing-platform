@@ -1,0 +1,9 @@
+{
+  "name": "pushpaka-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"Start React Native app (stub)\"",
+    "build": "echo \"Build mobile app (stub)\""
+  }
+}

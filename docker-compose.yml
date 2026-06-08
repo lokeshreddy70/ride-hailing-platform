@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  identity:
+    build: ./services/identity
+    ports:
+      - '3001:3001'
+    environment:
+      - NODE_ENV=development
+  matching:
+    build: ./services/matching
+    ports:
+      - '3002:3002'
+    environment:
+      - NODE_ENV=development
+  payment:
+    build: ./services/payment-service
+    ports:
+      - '3003:3003'
+    environment:
+      - NODE_ENV=development
+
+# Usage: docker compose up --build
